@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LLM API Cost Calculator — Compare OpenAI, Gemini, Claude & Groq Pricing</title>
+  <meta name="description" content="Free interactive LLM API pricing calculator. Estimate token counts and compare monthly API costs across OpenAI, Google Gemini, Anthropic Claude, DeepSeek, and Groq." />
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
+  <main class="max-w-5xl mx-auto px-4 py-10">
+    <!-- Header -->
+    <header class="mb-8 text-center">
+      <h1 class="text-3xl md:text-4xl font-bold tracking-tight text-white">
+        LLM API Cost & Token Calculator
+      </h1>
+      <p class="mt-2 text-slate-400">
+        Estimate token usage and compare real-time monthly costs across major AI models.
+      </p>
+    </header>
+
+    <!-- Input Panel -->
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-6 mb-8 grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div>
+        <label class="block text-sm font-medium text-slate-300 mb-2">
+          Paste Sample Prompt (Optional — auto-estimates Input Tokens)
+        </label>
+        <textarea id="samplePrompt" rows="4" placeholder="Paste your system prompt or user message here..."
+          class="w-full rounded-xl bg-slate-950 border border-slate-700 p-3 text-sm text-slate-200 focus:outline-none focus:border-sky-500"></textarea>
+        <p class="mt-2 text-xs text-slate-400">
+          Estimated prompt tokens (~4 chars/token): <span id="promptTokenEst" class="text-sky-400 font-semibold">0</span>
+        </p>
+      </div>
+
+      <div class="space-y-4">
+        <div>
+          <label class="flex justify-between text-sm text-slate-300 mb-1">
+            <span>Input Tokens / Request</span>
+            <span id="inVal" class="font-semibold text-sky-400">1,000</span>
+          </label>
+          <input id="inputTokens" type="range" min="100" max="50000" step="100" value="1000" class="w-full accent-sky-500" />
+        </div>
+
+        <div>
+          <label class="flex justify-between text-sm text-slate-300 mb-1">
+            <span>Output Tokens / Request</span>
+            <span id="outVal" class="font-semibold text-emerald-400">500</span>
+          </label>
+          <input id="outputTokens" type="range" min="50" max="16000" step="50" value="500" class="w-full accent-emerald-500" />
+        </div>
+
+        <div>
+          <label class="block text-sm text-slate-300 mb-1">Requests per Day</label>
+          <input id="reqPerDay" type="number" min="1" value="1000"
+            class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-500" />
+        </div>
+      </div>
+    </section>
+
+    <!-- Comparison Table -->
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden mb-10">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead class="bg-slate-800/70 text-xs uppercase text-slate-400">
+            <tr>
+              <th class="py-3.5 px-4">Model</th>
+              <th class="py-3.5 px-4">Input / 1M</th>
+              <th class="py-3.5 px-4">Output / 1M</th>
+              <th class="py-3.5 px-4">Cost / Request</th>
+              <th class="py-3.5 px-4">Monthly (30d)</th>
+            </tr>
+          </thead>
+          <tbody id="pricingBody" class="divide-y divide-slate-800 text-sm"></tbody>
+        </table>
+      </div>
+      <p class="px-4 py-3 text-xs text-slate-500 border-t border-slate-800">
+        * Reference USD pricing per 1 million tokens. Always verify latest provider rates before production deployment.
+      </p>
+    </section>
+
+    <!-- SEO Content / FAQ (giup Google hieu trang & de duyet AdSense) -->
+    <section class="space-y-4 text-slate-300 text-sm leading-relaxed bg-slate-900/50 border border-slate-800 rounded-2xl p-6">
+      <h2 class="text-xl font-semibold text-white">How LLM API Pricing Works</h2>
+      <p>
+        Most AI providers charge separately for <strong>input tokens</strong> (your system prompt, retrieved RAG context, and chat history) and <strong>output tokens</strong> (the generated response). Output tokens typically cost 3x to 5x more than input tokens.
+      </p>
+      <h3 class="text-base font-semibold text-white pt-2">Quick Tips to Cut AI Costs</h3>
+      <ul class="list-disc pl-5 space-y-1 text-slate-400">
+        <li>Route simple classification or FAQ queries to smaller models (e.g., Flash/Mini tiers) instead of flagship models.</li>
+        <li>Trim redundant RAG chunks and cap <code>max_tokens</code> on chat responses.</li>
+        <li>Enable prompt caching when sending large repeated system instructions.</li>
+      </ul>
+    </section>
+
+    <!-- Footer bat buoc cho AdSense -->
+    <footer class="mt-10 pt-6 border-t border-slate-800 flex flex-wrap justify-between items-center text-xs text-slate-500 gap-4">
+      <span>© 2026 AI Cost Tools</span>
+      <nav class="flex gap-4">
+        <a href="/about.html" class="hover:text-slate-300">About</a>
+        <a href="/privacy.html" class="hover:text-slate-300">Privacy Policy</a>
+        <a href="/terms.html" class="hover:text-slate-300">Terms</a>
+        <a href="/contact.html" class="hover:text-slate-300">Contact</a>
+      </nav>
+    </footer>
+  </main>
+
+  <script>
+    // Cap nhat gia cac model tai day (don vi: USD / 1 trieu token)
+    const MODELS = [
+      { name: "Gemini 2.5 Flash", provider: "Google", inPrice: 0.15, outPrice: 0.60 },
+      { name: "GPT-4o mini", provider: "OpenAI", inPrice: 0.15, outPrice: 0.60 },
+      { name: "DeepSeek-V3", provider: "DeepSeek", inPrice: 0.27, outPrice: 1.10 },
+      { name: "Llama 3.3 70B", provider: "Groq", inPrice: 0.59, outPrice: 0.79 },
+      { name: "Gemini 2.5 Pro", provider: "Google", inPrice: 1.25, outPrice: 10.00 },
+      { name: "GPT-4o", provider: "OpenAI", inPrice: 2.50, outPrice: 10.00 },
+      { name: "Claude 3.7 Sonnet", provider: "Anthropic", inPrice: 3.00, outPrice: 15.00 }
+    ];
+
+    const promptEl = document.getElementById("samplePrompt");
+    const promptEstEl = document.getElementById("promptTokenEst");
+    const inSlider = document.getElementById("inputTokens");
+    const outSlider = document.getElementById("outputTokens");
+    const reqInput = document.getElementById("reqPerDay");
+    const inVal = document.getElementById("inVal");
+    const outVal = document.getElementById("outVal");
+    const tbody = document.getElementById("pricingBody");
+
+    function render() {
+      const inTok = Number(inSlider.value);
+      const outTok = Number(outSlider.value);
+      const reqDay = Math.max(1, Number(reqInput.value) || 1);
+
+      inVal.textContent = inTok.toLocaleString();
+      outVal.textContent = outTok.toLocaleString();
+
+      const rows = MODELS.map(m => {
+        const perReq = (inTok / 1e6) * m.inPrice + (outTok / 1e6) * m.outPrice;
+        const monthly = perReq * reqDay * 30;
+        return { ...m, perReq, monthly };
+      }).sort((a, b) => a.monthly - b.monthly);
+
+      tbody.innerHTML = rows.map((m, i) => `
+        <tr class="hover:bg-slate-800/40">
+          <td class="py-3.5 px-4 font-medium text-white">
+            ${m.name}
+            <span class="ml-2 text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-400">${m.provider}</span>
+            ${i === 0 ? '<span class="ml-1 text-xs px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400">Cheapest</span>' : ''}
+          </td>
+          <td class="py-3.5 px-4 text-slate-300">$${m.inPrice.toFixed(2)}</td>
+          <td class="py-3.5 px-4 text-slate-300">$${m.outPrice.toFixed(2)}</td>
+          <td class="py-3.5 px-4 text-slate-300">$${m.perReq.toFixed(5)}</td>
+          <td class="py-3.5 px-4 font-semibold text-sky-400">$${m.monthly.toFixed(2)}</td>
+        </tr>
+      `).join("");
+    }
+
+    promptEl.addEventListener("input", () => {
+      const est = Math.ceil(promptEl.value.trim().length / 4);
+      promptEstEl.textContent = est.toLocaleString();
+      if (est >= 100 && est <= 50000) {
+        inSlider.value = Math.round(est / 100) * 100;
+        render();
+      }
+    });
+
+    [inSlider, outSlider, reqInput].forEach(el => el.addEventListener("input", render));
+    render();
+  </script>
+</body>
+</html>
